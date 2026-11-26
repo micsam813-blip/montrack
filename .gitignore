@@ -22,6 +22,9 @@ Thumbs.db
 .clasp.json
 backend/.clasp.json
 
+# Firebase service account key (sensitive)
+firebase-key.json
+
 # Environment
 .env
 .env.local
