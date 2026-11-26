@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <title>Montrack</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg: '#000000',
+            surface: '#1C1C1E',
+            'text-primary': '#FFFFFF',
+            'text-secondary': '#8E8E93',
+            'border-subtle': 'rgba(255,255,255,0.1)',
+            'income': '#30D158',
+            'expense': '#FF453A',
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          borderRadius: {
+            xl: '28px',
+            lg: '24px',
+            md: '16px',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body { background: #000; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Mesh gradient hero card (design.md accent_gradient) */
+    .mesh-gradient {
+      background:
+        radial-gradient(circle at 18% 20%, rgba(165,180,252,0.95), transparent 42%),
+        radial-gradient(circle at 82% 28%, rgba(192,132,252,0.95), transparent 45%),
+        radial-gradient(circle at 62% 82%, rgba(244,114,182,0.9), transparent 45%),
+        radial-gradient(circle at 15% 78%, rgba(251,146,60,0.85), transparent 42%),
+        radial-gradient(circle at 92% 88%, rgba(74,222,128,0.75), transparent 42%),
+        linear-gradient(135deg, #A5B4FC, #C084FC, #F472B6, #FB923C, #4ADE80);
+    }
+    .inner-glow { box-shadow: inset 0 1px 1px rgba(255,255,255,0.15); }
+
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .slide-up { animation: slideUp .28s cubic-bezier(.22,1,.36,1); }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .fade-in { animation: fadeIn .2s ease; }
+
+    @keyframes toastIn { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: translateY(0); } }
+    .toast-in { animation: toastIn .25s cubic-bezier(.22,1,.36,1); }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin .8s linear infinite; }
+
+    @keyframes barGrow { from { height: 0; } }
+    .bar-grow { animation: barGrow .6s cubic-bezier(.22,1,.36,1); }
+
+    .tap { -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script>
+    const { createApp } = Vue;
+
+    /* =========================================================
+       CONFIG
+       ========================================================= */
+    const USE_MOCK = false;
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbyzIQQPth5qmeP8FoUExLMvcf4lxSjJEqhedZgg_xap9jCzXvnVH1TM6q9RimYR-dzS/exec';
+    const API_KEY = 'montrack-secret-key';
+
+    const CATEGORIES = ['Makan & Minum', 'Transportasi', 'Belanja', 'Langganan', 'Gaji', 'Kesehatan', 'Hiburan', 'Lainnya'];
+
+    /* =========================================================
+       MOCK DATA (format identik dengan respons backend GAS)
+       ========================================================= */
+    const MOCK_TRANSACTIONS = [
+      { id: 'tx-1',  title: 'Netflix',        category: 'Langganan',      amount: 86000,   type: 'out', date: '2026-11-25', note: 'Netflix monthly subscription payment' },
+      { id: 'tx-2',  title: 'Starbucks',      category: 'Makan & Minum',  amount: 45000,   type: 'out', date: '2026-11-24', note: 'Caramel Latte' },
+      { id: 'tx-3',  title: 'Uber',           category: 'Transportasi',   amount: 35000,   type: 'out', date: '2026-11-24', note: 'Perjalanan ke kantor' },
+      { id: 'tx-4',  title: 'Amazon',         category: 'Belanja',        amount: 125000,  type: 'out', date: '2026-11-23', note: 'Elektronik' },
+      { id: 'tx-5',  title: 'Gaji Freelance', category: 'Gaji',           amount: 2500000, type: 'in',  date: '2026-11-22', note: 'Proyek desain' },
+      { id: 'tx-6',  title: 'Grab',           category: 'Transportasi',   amount: 28000,   type: 'out', date: '2026-11-22', note: 'Ojek online' },
+      { id: 'tx-7',  title: 'Tokopedia',      category: 'Belanja',        amount: 210000,  type: 'out', date: '2026-11-21', note: 'Belanja bulanan' },
+      { id: 'tx-8',  title: 'Spotify',        category: 'Langganan',      amount: 55000,   type: 'out', date: '2026-11-20', note: 'Premium plan' },
+      { id: 'tx-9',  title: 'Indomaret',      category: 'Makan & Minum',  amount: 78000,   type: 'out', date: '2026-11-19', note: 'Belanja harian' },
+      { id: 'tx-10', title: 'Bonus Proyek',   category: 'Gaji',           amount: 1500000, type: 'in',  date: '2026-11-18', note: 'Bonus kuartal' },
+      { id: 'tx-11', title: 'Gojek',          category: 'Transportasi',   amount: 22000,   type: 'out', date: '2026-11-17', note: 'Antar paket' },
+      { id: 'tx-12', title: 'Shopee',         category: 'Belanja',        amount: 95000,   type: 'out', date: '2026-11-16', note: 'Pakaian' },
+      { id: 'tx-13', title: 'Klinik Sehat',   category: 'Kesehatan',      amount: 150000,  type: 'out', date: '2026-11-25', note: 'Medical checkup' },
+      { id: 'tx-14', title: 'Cinema XXI',     category: 'Hiburan',        amount: 60000,   type: 'out', date: '2026-11-23', note: 'Nonton film' },
+      { id: 'tx-15', title: 'Bensin',         category: 'Transportasi',   amount: 100000,  type: 'out', date: '2026-11-22', note: 'Pertamax' },
+      { id: 'tx-16', title: 'Kopi Kenangan',  category: 'Makan & Minum',  amount: 25000,   type: 'out', date: '2026-11-25', note: 'Kopi susu' },
+    ];
+
+    let mockStore = MOCK_TRANSACTIONS.map(t => ({ ...t }));
+    let mockSeq = MOCK_TRANSACTIONS.length;
+
+    /* =========================================================
+       MOCK ANALYTICS (data turunan untuk layar Analytics)
+       ========================================================= */
+    const MOCK_ANALYTICS = {
+      out: {
+        week: {
+          total: 12618700,
+          bars: [
+            { label: 'Mon', value: 675000 },
+            { label: 'Tue', value: 930000 },
+            { label: 'Wed', value: 570000 },
+            { label: 'Thu', value: 1065000 },
+            { label: 'Fri', value: 825000 },
+            { label: 'Sat', value: 3478050 },
+            { label: 'Sun', value: 1335000 },
+          ],
+          categories: [
+            { name: 'Belanja',       amount: 3450000 },
+            { name: 'Kesehatan',         amount: 1650000 },
+            { name: 'Hiburan',  amount: 840000 },
+            { name: 'Transportasi',      amount: 194850 },
+            { name: 'Langganan',  amount: 419850 },
+            { name: 'Lainnya',          amount: 6062000 },
+          ],
+        },
+        month: {
+          total: 48250000,
+          bars: [
+            { label: 'W1', value: 11200000 },
+            { label: 'W2', value: 9800000 },
+            { label: 'W3', value: 12650000 },
+            { label: 'W4', value: 14600000 },
+          ],
+          categories: [
+            { name: 'Belanja',       amount: 14200000 },
+            { name: 'Kesehatan',         amount: 5800000 },
+            { name: 'Hiburan',  amount: 3200000 },
+            { name: 'Transportasi',      amount: 6100000 },
+            { name: 'Langganan',  amount: 1750000 },
+            { name: 'Lainnya',          amount: 17200000 },
+          ],
+        },
+        year: {
+          total: 512000000,
+          bars: [
+            { label: 'Jan', value: 42000000 },
+            { label: 'Feb', value: 38500000 },
+            { label: 'Mar', value: 45200000 },
+            { label: 'Apr', value: 41000000 },
+            { label: 'May', value: 43800000 },
+            { label: 'Jun', value: 39600000 },
+            { label: 'Jul', value: 44100000 },
+            { label: 'Aug', value: 46500000 },
+            { label: 'Sep', value: 42300000 },
+            { label: 'Oct', value: 47800000 },
+            { label: 'Nov', value: 48250000 },
+            { label: 'Dec', value: 32950000 },
+          ],
+          categories: [
+            { name: 'Belanja',       amount: 168000000 },
+            { name: 'Kesehatan',         amount: 62000000 },
+            { name: 'Hiburan',  amount: 38500000 },
+            { name: 'Transportasi',      amount: 72400000 },
+            { name: 'Langganan',  amount: 21100000 },
+            { name: 'Lainnya',          amount: 150000000 },
+          ],
+        },
+      },
+      in: {
+        week: {
+          total: 4000000,
+          bars: [
+            { label: 'Mon', value: 0 },
+            { label: 'Tue', value: 0 },
+            { label: 'Wed', value: 0 },
+            { label: 'Thu', value: 0 },
+            { label: 'Fri', value: 2500000 },
+            { label: 'Sat', value: 1500000 },
+            { label: 'Sun', value: 0 },
+          ],
+          categories: [
+            { name: 'Gaji',    amount: 4000000 },
+          ],
+        },
+        month: {
+          total: 4000000,
+          bars: [
+            { label: 'W1', value: 0 },
+            { label: 'W2', value: 4000000 },
+            { label: 'W3', value: 0 },
+            { label: 'W4', value: 0 },
+          ],
+          categories: [
+            { name: 'Gaji',    amount: 4000000 },
+          ],
+        },
+        year: {
+          total: 48000000,
+          bars: [
+            { label: 'Jan', value: 4000000 },
+            { label: 'Feb', value: 4000000 },
+            { label: 'Mar', value: 4000000 },
+            { label: 'Apr', value: 4000000 },
+            { label: 'May', value: 4000000 },
+            { label: 'Jun', value: 4000000 },
+            { label: 'Jul', value: 4000000 },
+            { label: 'Aug', value: 4000000 },
+            { label: 'Sep', value: 4000000 },
+            { label: 'Oct', value: 4000000 },
+            { label: 'Nov', value: 4000000 },
+            { label: 'Dec', value: 4000000 },
+          ],
+          categories: [
+            { name: 'Gaji',    amount: 48000000 },
+          ],
+        },
+      },
+    };
+
+    /* =========================================================
+       UTIL
+       ========================================================= */
+    const delay = (ms) => new Promise(r => setTimeout(r, ms));
+    const genId = () => 'tx-' + (++mockSeq) + '-' + Date.now().toString(36);
+
+    function formatIDR(n) {
+      return 'Rp ' + Math.abs(Math.round(Number(n) || 0)).toLocaleString('id-ID');
+    }
+    function shortDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso + 'T00:00:00');
+      const bulan = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      return d.getDate() + ' ' + bulan[d.getMonth()];
+    }
+    function byDateDesc(a, b) { return (b.date || '').localeCompare(a.date || ''); }
+    function computeSummary(list) {
+      let totalIn = 0, totalOut = 0;
+      list.forEach(t => { if (t.type === 'in') totalIn += t.amount; else totalOut += t.amount; });
+      return { totalIn, totalOut, balance: totalIn - totalOut };
+    }
+
+    /* =========================================================
+       API LAYER (native fetch, redirect follow, text/plain POST)
+       ========================================================= */
+    function mockResponse(action, payload) {
+      switch (action) {
+        case 'getTransactions':
+          return { success: true, data: mockStore.slice().sort(byDateDesc) };
+        case 'getSummary':
+          return { success: true, data: computeSummary(mockStore) };
+        case 'createTransaction': {
+          const tx = { id: genId(), ...payload };
+          mockStore.unshift(tx);
+          return { success: true, data: tx };
+        }
+        case 'updateTransaction': {
+          const i = mockStore.findIndex(t => t.id === payload.id);
+          if (i === -1) return { success: false, message: 'Transaksi tidak ditemukan' };
+          mockStore[i] = { ...mockStore[i], ...payload.data };
+          return { success: true, data: mockStore[i] };
+        }
+        case 'deleteTransaction': {
+          mockStore = mockStore.filter(t => t.id !== payload.id);
+          return { success: true, data: { id: payload.id } };
+        }
+        case 'resetTransactions': {
+          const cleared = mockStore.length;
+          mockStore = [];
+          return { success: true, data: { cleared } };
+        }
+        default:
+          return { success: false, message: 'Aksi tidak dikenal' };
+      }
+    }
+
+    async function apiCall(action, payload = {}) {
+      if (USE_MOCK) {
+        await delay(450);
+        return mockResponse(action, payload);
+      }
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, apiKey: API_KEY, payload }),
+        });
+        const json = await res.json();
+        return json;
+      } catch (err) {
+        return { success: false, message: 'Gagal Terhubung ke Server' };
+      }
+    }
+
+    /* =========================================================
+       ICONS (thin-stroke line icons, design.md)
+       ========================================================= */
+    const I = {
+      bell: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+      arrowUpRight: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>',
+      arrowDownLeft: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></svg>',
+      plus: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+      eye: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
+      eyeOff: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+      chevronDown: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
+      chevronRight: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+      grid: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
+      chart: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+      message: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      settings: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+      trash: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+      edit: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>',
+      close: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+      back: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
+      check: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+      paperclip: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
+      moreH: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>',
+      calendar: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+      trendUp: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>',
+      logout: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
+      lock: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+      user: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+      wallet: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>',
+      moon: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+      info: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+      refresh: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
+    };
+
+    /* =========================================================
+       COMPONENTS
+       ========================================================= */
+    const AppHeader = {
+      props: ['user'],
+      emits: ['notify', 'logout'],
+      template: `
+        <header class="flex items-center justify-between pt-4 pb-2">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-full overflow-hidden bg-surface flex items-center justify-center border border-border-subtle">
+              <span class="text-sm font-semibold text-text-secondary">{{ initials }}</span>
+            </div>
+            <div class="leading-tight">
+              <div class="text-xs text-text-secondary">Welcome back,</div>
+              <div class="text-[15px] font-semibold text-text-primary">{{ displayName }}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="tap w-11 h-11 rounded-full border border-border-subtle flex items-center justify-center text-text-primary active:bg-surface transition" v-html="bell" @click="$emit('notify')"></button>
+            <button class="tap w-11 h-11 rounded-full border border-border-subtle flex items-center justify-center text-expense active:bg-surface transition" title="Keluar" v-html="logout" @click="$emit('logout')"></button>
+          </div>
+        </header>
+      `,
+      computed: {
+        displayName() { return this.user && this.user.name ? this.user.name : 'Pengguna'; },
+        initials() {
+          const n = this.displayName;
+          return n.split(' ').map(w => w.charAt(0)).slice(0, 2).join('').toUpperCase();
+        },
+      },
+      data() { return { bell: I.bell, logout: I.logout }; },
+    };
+
+    const BalanceCard = {
+      props: ['summary', 'showBalance'],
+      emits: ['toggle'],
+      methods: { formatIDR },
+      template: `
+        <section class="mesh-gradient inner-glow rounded-xl p-5 mt-2 relative overflow-hidden">
+          <div class="flex items-start justify-between">
+            <button class="tap bg-white text-black text-[13px] font-semibold rounded-full pl-4 pr-3 py-2 flex items-center gap-2 shadow-sm">
+              Main card **** 6510
+              <span v-html="chevron"></span>
+            </button>
+            <button class="tap w-9 h-9 rounded-full bg-black/25 backdrop-blur flex items-center justify-center text-white/90" @click="$emit('toggle')" v-html="showBalance ? eye : eyeOff"></button>
+          </div>
+          <div class="mt-7">
+            <div class="text-[13px] font-medium text-white/85">Total balance</div>
+            <div class="text-[32px] leading-none font-semibold text-white tracking-tight mt-1">
+              {{ showBalance ? formatIDR(summary.balance) : 'Rp ••••••' }}
+            </div>
+          </div>
+        </section>
+      `,
+      data() { return { chevron: I.chevronDown, eye: I.eye, eyeOff: I.eyeOff }; },
+    };
+
+    const ActionBar = {
+      emits: ['send', 'receive', 'topup'],
+      template: `
+        <section class="grid grid-cols-3 gap-3 mt-4">
+          <button class="tap bg-surface rounded-md py-4 flex flex-col items-center gap-1.5 text-text-primary active:opacity-70 transition" @click="$emit('send')">
+            <span v-html="arrowUp"></span>
+            <span class="text-[13px] font-medium">Send</span>
+          </button>
+          <button class="tap bg-surface rounded-md py-4 flex flex-col items-center gap-1.5 text-text-primary active:opacity-70 transition" @click="$emit('receive')">
+            <span v-html="arrowDown"></span>
+            <span class="text-[13px] font-medium">Receive</span>
+          </button>
+          <button class="tap bg-white text-black rounded-md py-4 flex flex-col items-center gap-1.5 active:opacity-80 transition" @click="$emit('topup')">
+            <span v-html="plus"></span>
+            <span class="text-[13px] font-semibold">Top Up</span>
+          </button>
+        </section>
+      `,
+      data() { return { arrowUp: I.arrowUpRight, arrowDown: I.arrowDownLeft, plus: I.plus }; },
+    };
+
+    const TransactionItem = {
+      props: ['tx'],
+      emits: ['edit', 'delete'],
+      methods: {
+        formatIDR,
+        shortDate,
+        initial() { return (this.tx.title || '?').charAt(0).toUpperCase(); },
+      },
+      template: `
+        <div class="flex items-center gap-3 py-2.5 group">
+          <div class="w-11 h-11 rounded-full bg-surface flex items-center justify-center text-[15px] font-semibold text-text-primary shrink-0">
+            {{ initial() }}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="text-[15px] font-semibold text-text-primary truncate">{{ tx.title }}</div>
+            <div class="text-xs text-text-secondary truncate">{{ tx.category }}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-[15px] font-semibold" :class="tx.type === 'in' ? 'text-income' : 'text-expense'">
+              {{ tx.type === 'in' ? '+' : '-' }}{{ formatIDR(tx.amount) }}
+            </div>
+            <div class="text-[11px] text-text-secondary/70 mt-0.5">{{ shortDate(tx.date) }}</div>
+          </div>
+          <div class="flex gap-1 ml-1 opacity-0 group-hover:opacity-100 transition">
+            <button class="tap w-8 h-8 rounded-full bg-surface flex items-center justify-center text-text-secondary hover:text-text-primary" @click="$emit('edit', tx)" v-html="editIcon"></button>
+            <button class="tap w-8 h-8 rounded-full bg-surface flex items-center justify-center text-text-secondary hover:text-expense" @click="$emit('delete', tx)" v-html="trashIcon"></button>
+          </div>
+        </div>
+      `,
+      data() { return { editIcon: I.edit, trashIcon: I.trash }; },
+    };
+
+    const BottomNav = {
+      props: ['active'],
+      emits: ['navigate'],
+      template: `
+        <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-surface border border-border-subtle rounded-full px-7 py-3 flex items-center gap-7 shadow-2xl">
+          <button class="tap relative w-10 h-10 flex items-center justify-center rounded-full transition" :class="active === 'home' ? 'bg-white text-black' : 'text-text-secondary'" @click="$emit('navigate','home')" v-html="grid"></button>
+          <button class="tap relative w-10 h-10 flex items-center justify-center rounded-full transition" :class="active === 'analytics' ? 'bg-white text-black' : 'text-text-secondary'" @click="$emit('navigate','analytics')" v-html="chart"></button>
+          <button class="tap relative w-10 h-10 flex items-center justify-center rounded-full text-text-secondary" @click="$emit('navigate','message')" v-html="message"></button>
+          <button class="tap relative w-10 h-10 flex items-center justify-center rounded-full transition" :class="active === 'settings' ? 'bg-white text-black' : 'text-text-secondary'" @click="$emit('navigate','settings')" v-html="settings"></button>
+        </nav>
+      `,
+      data() { return { grid: I.grid, chart: I.chart, message: I.message, settings: I.settings }; },
+    };
+
+    const Toast = {
+      props: ['toast'],
+      template: `
+        <transition name="toast">
+          <div v-if="toast.show" class="toast-in fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-5 py-3 rounded-full shadow-2xl flex items-center gap-2 text-[14px] font-medium max-w-[90%]"
+               :class="toast.type === 'success' ? 'bg-income text-black' : 'bg-expense text-white'">
+            <span>{{ toast.message }}</span>
+          </div>
+        </transition>
+      `,
+    };
+
+    /* ---- Full-screen Transaction Form (sesuai mockup) ---- */
+    const TransactionForm = {
+      props: ['mode', 'form', 'saving', 'error', 'categories'],
+      emits: ['save', 'close'],
+      data() {
+        return {
+          editingAmount: false,
+          closeIcon: I.close,
+          checkIcon: I.check,
+          clipIcon: I.paperclip,
+          calIcon: I.calendar,
+        };
+      },
+      computed: {
+        isValid() {
+          return Number(this.form.amount) > 0 && !!this.form.title && !!this.form.category && !!this.form.date;
+        },
+        displayAmount() {
+          const n = Number(this.form.amount);
+          return n > 0 ? formatIDR(n) : 'Rp 0';
+        },
+      },
+      methods: {
+        startEditAmount() { this.editingAmount = true; this.$nextTick(() => this.$refs.amountInput && this.$refs.amountInput.focus()); },
+        stopEditAmount() { this.editingAmount = false; },
+      },
+      template: `
+        <div class="fixed inset-0 z-50 bg-black/70 flex justify-center fade-in" @click.self="$emit('close')">
+          <div class="w-full max-w-md bg-bg flex flex-col">
+          <!-- Gradient amount card -->
+          <div class="mesh-gradient inner-glow mx-4 mt-4 rounded-xl px-5 py-6 flex flex-col items-center justify-center relative">
+            <template v-if="!editingAmount">
+              <div class="text-[36px] leading-none font-semibold text-white tracking-tight">{{ displayAmount }}</div>
+              <button class="tap mt-3 bg-white/20 backdrop-blur text-white text-[13px] font-medium rounded-full px-4 py-1.5 flex items-center gap-1.5" @click="startEditAmount">
+                <span class="text-sm">✎</span> Change amount
+              </button>
+            </template>
+            <template v-else>
+              <input ref="amountInput" v-model.number="form.amount" type="number" inputmode="numeric" min="1" placeholder="0"
+                     class="w-full bg-transparent border-b-2 border-white/50 text-white text-[36px] leading-none font-semibold text-center tracking-tight focus:outline-none py-1" />
+              <button class="tap mt-3 bg-white/20 backdrop-blur text-white text-[13px] font-medium rounded-full px-4 py-1.5" @click="stopEditAmount">Selesai</button>
+            </template>
+          </div>
+
+          <!-- Form fields -->
+          <div class="flex-1 overflow-y-auto no-scrollbar px-4 pt-5 pb-4 space-y-4">
+            <div>
+              <label class="block text-xs text-text-secondary mb-1.5">Category</label>
+              <div class="relative">
+                <select v-model="form.category"
+                        class="w-full appearance-none bg-surface border border-border-subtle rounded-md px-4 py-3.5 text-text-primary text-[15px] focus:outline-none focus:border-white/40">
+                  <option value="" disabled>Pilih kategori</option>
+                  <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+                </select>
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" v-html="chevron"></span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs text-text-secondary mb-1.5">Date</label>
+              <div class="relative">
+                <input v-model="form.date" type="date"
+                       class="w-full bg-surface border border-border-subtle rounded-md px-4 py-3.5 text-text-primary text-[15px] focus:outline-none focus:border-white/40" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" v-html="calIcon"></span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs text-text-secondary mb-1.5">Title</label>
+              <input v-model.trim="form.title" type="text" placeholder="cth. Netflix"
+                     class="w-full bg-surface border border-border-subtle rounded-md px-4 py-3.5 text-text-primary text-[15px] focus:outline-none focus:border-white/40" />
+            </div>
+
+            <div>
+              <label class="block text-xs text-text-secondary mb-1.5">Description</label>
+              <textarea v-model.trim="form.note" rows="3" placeholder="cth. Netflix monthly subscription payment"
+                        class="w-full bg-surface border border-border-subtle rounded-md px-4 py-3.5 text-text-primary text-[15px] focus:outline-none focus:border-white/40 resize-none"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button class="tap rounded-md py-3 text-sm font-semibold transition" :class="form.type === 'out' ? 'bg-expense text-white' : 'bg-surface text-text-secondary'" @click="form.type = 'out'">Pengeluaran</button>
+              <button class="tap rounded-md py-3 text-sm font-semibold transition" :class="form.type === 'in' ? 'bg-income text-black' : 'bg-surface text-text-secondary'" @click="form.type = 'in'">Pemasukan</button>
+            </div>
+
+            <p v-if="error" class="text-expense text-sm">{{ error }}</p>
+          </div>
+
+          <!-- Bottom action bar -->
+          <div class="px-4 pb-6 pt-2 border-t border-border-subtle bg-bg flex items-center gap-3">
+            <button class="tap w-14 h-14 rounded-full bg-surface flex items-center justify-center text-text-primary active:opacity-70" @click="$emit('close')" v-html="closeIcon"></button>
+            <button class="tap w-14 h-14 rounded-full bg-surface flex items-center justify-center text-text-secondary active:opacity-70" @click="$emit('save')" v-html="clipIcon"></button>
+            <button class="tap flex-1 h-14 rounded-full bg-white text-black font-semibold text-[15px] flex items-center justify-center gap-2 disabled:opacity-50 active:opacity-80"
+                    :disabled="saving || !isValid" @click="$emit('save')">
+              <span v-if="saving" class="spin w-4 h-4 border-2 border-black/30 border-t-black rounded-full inline-block"></span>
+              <span v-else v-html="checkIcon"></span>
+              <span>{{ saving ? 'Menyimpan...' : (mode === 'add' ? 'Simpan' : 'Perbarui') }}</span>
+            </button>
+          </div>
+          </div>
+        </div>
+      `,
+    };
+
+    /* ---- Confirm Dialog ---- */
+    const ConfirmDialog = {
+      props: ['tx'],
+      emits: ['confirm', 'cancel'],
+      methods: { formatIDR },
+      template: `
+        <div class="fixed inset-0 z-[55] flex items-center justify-center bg-black/70 px-6 fade-in" @click.self="$emit('cancel')">
+          <div class="w-full max-w-sm bg-surface rounded-2xl p-5 border border-border-subtle">
+            <div class="w-12 h-12 rounded-full bg-expense/15 flex items-center justify-center text-expense mb-3" v-html="trashIcon"></div>
+            <h3 class="text-lg font-semibold text-text-primary">Hapus transaksi?</h3>
+            <p class="text-sm text-text-secondary mt-1">
+              "{{ tx.title }}" sebesar {{ formatIDR(tx.amount) }} akan dihapus permanen.
+            </p>
+            <div class="flex gap-2 mt-5">
+              <button class="tap flex-1 bg-black/30 text-text-primary rounded-md py-3 text-sm font-semibold" @click="$emit('cancel')">Batal</button>
+              <button class="tap flex-1 bg-expense text-white rounded-md py-3 text-sm font-semibold" @click="$emit('confirm')">Hapus</button>
+            </div>
+          </div>
+        </div>
+      `,
+      data() { return { trashIcon: I.trash }; },
+    };
+
+    /* ---- Analytics View (baru) ---- */
+    const AnalyticsView = {
+      props: ['analytics'],
+      emits: ['back', 'more'],
+      data() {
+        return {
+          type: 'out',
+          period: 'week',
+          backIcon: I.back,
+          moreIcon: I.moreH,
+          chevron: I.chevronDown,
+        };
+      },
+      computed: {
+        data() { return MOCK_ANALYTICS[this.type][this.period]; },
+        maxBar() { return Math.max(...this.data.bars.map(b => b.value), 1); },
+        totalLabel() { return formatIDR(this.data.total); },
+      },
+      methods: {
+        formatIDR,
+        barHeight(v) { return Math.max(4, Math.round((v / this.maxBar) * 100)); },
+      },
+      template: `
+        <div class="min-h-screen">
+          <header class="flex items-center justify-between pt-4 pb-3">
+            <button class="tap w-10 h-10 rounded-full border border-border-subtle flex items-center justify-center" @click="$emit('back')" v-html="backIcon"></button>
+            <h1 class="text-lg font-semibold">Analytics</h1>
+            <button class="tap w-10 h-10 rounded-full border border-border-subtle flex items-center justify-center" @click="$emit('more')" v-html="moreIcon"></button>
+          </header>
+
+          <!-- Toggle Expenses / Income -->
+          <div class="grid grid-cols-2 gap-2 bg-surface rounded-full p-1 mb-5">
+            <button class="tap rounded-full py-2.5 text-sm font-semibold transition" :class="type === 'out' ? 'bg-white text-black' : 'text-text-secondary'" @click="type = 'out'">Expenses</button>
+            <button class="tap rounded-full py-2.5 text-sm font-semibold transition" :class="type === 'in' ? 'bg-white text-black' : 'text-text-secondary'" @click="type = 'in'">Income</button>
+          </div>
+
+          <!-- Total + period selector -->
+          <div class="flex items-center justify-between mb-4">
+            <div class="text-[28px] font-semibold text-text-primary tracking-tight">{{ totalLabel }}</div>
+            <div class="relative">
+              <select v-model="period" class="appearance-none bg-surface border border-border-subtle rounded-full pl-4 pr-9 py-2 text-sm text-text-primary focus:outline-none">
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+                <option value="year">Year</option>
+              </select>
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" v-html="chevron"></span>
+            </div>
+          </div>
+
+          <!-- Bar chart -->
+          <div class="bg-surface rounded-xl p-4 mb-5">
+            <div class="flex items-end justify-between gap-2 h-40">
+              <div v-for="(bar, idx) in data.bars" :key="idx" class="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                <div class="w-full rounded-t-md bar-grow" :class="bar.value === maxBar && bar.value > 0 ? 'bg-white' : 'bg-white/25'"
+                     :style="{ height: barHeight(bar.value) + '%' }"></div>
+                <span class="text-[11px] text-text-secondary">{{ bar.label }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category breakdown -->
+          <div class="grid grid-cols-2 gap-3">
+            <div v-for="cat in data.categories" :key="cat.name" class="bg-surface rounded-xl p-4">
+              <div class="text-xs text-text-secondary mb-1">{{ cat.name }}</div>
+              <div class="text-[15px] font-semibold text-text-primary">{{ formatIDR(cat.amount) }}</div>
+            </div>
+          </div>
+        </div>
+      `,
+    };
+
+    /* ---- Login Page ---- */
+    const LoginPage = {
+      emits: ['login'],
+      data() {
+        return {
+          email: '',
+          password: '',
+          error: '',
+          loading: false,
+          showPass: false,
+          lockIcon: I.lock,
+          eye: I.eye,
+          eyeOff: I.eyeOff,
+        };
+      },
+      computed: {
+        isValid() { return !!this.email.trim() && !!this.password; },
+      },
+      methods: {
+        async submit() {
+          if (this.loading || !this.isValid) return;
+          this.loading = true;
+          this.error = '';
+          // Simulasi autentikasi mock (format identik backend)
+          await delay(600);
+          if (USE_MOCK) {
+            if (this.password.length < 4) {
+              this.loading = false;
+              this.error = 'Email atau kata sandi salah.';
+              return;
+            }
+            this.$emit('login', { name: this.email.trim(), email: this.email.trim() });
+            this.loading = false;
+            return;
+          }
+          try {
+            const res = await fetch(GAS_URL, {
+              method: 'POST',
+              redirect: 'follow',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'login', apiKey: API_KEY, payload: { email: this.email.trim(), password: this.password } }),
+            });
+            const json = await res.json();
+            this.loading = false;
+            if (json.success) {
+              this.$emit('login', json.data || { name: this.email.trim(), email: this.email.trim() });
+            } else {
+              this.error = json.message || 'Email atau kata sandi salah.';
+            }
+          } catch (e) {
+            this.loading = false;
+            this.error = 'Gagal Terhubung ke Server';
+          }
+        },
+      },
+      template: `
+        <div class="fixed inset-0 z-50 bg-bg flex items-center justify-center px-6 fade-in">
+          <div class="w-full max-w-md">
+            <!-- Logo / Brand -->
+            <div class="flex flex-col items-center mb-8">
+              <div class="mesh-gradient inner-glow w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
+                <span class="text-2xl font-bold text-white">M</span>
+              </div>
+              <h1 class="text-2xl font-semibold text-text-primary">Montrack</h1>
+              <p class="text-sm text-text-secondary mt-1">Masuk untuk mulai mencatat keuangan</p>
+            </div>
+
+            <!-- Login Card -->
+            <div class="bg-surface rounded-xl p-5 border border-border-subtle">
+              <label class="block text-xs text-text-secondary mb-1.5">Email</label>
+              <input v-model.trim="email" type="email" inputmode="email" autocomplete="email" placeholder="cth. julie@email.com"
+                     class="w-full bg-black/30 border border-border-subtle rounded-md px-4 py-3.5 text-text-primary text-[15px] mb-4 focus:outline-none focus:border-white/40" />
+
+              <label class="block text-xs text-text-secondary mb-1.5">Kata Sandi</label>
+              <div class="relative mb-4">
+                <input v-model="password" :type="showPass ? 'text' : 'password'" autocomplete="current-password" placeholder="••••••••"
+                       class="w-full bg-black/30 border border-border-subtle rounded-md px-4 py-3.5 pr-12 text-text-primary text-[15px] focus:outline-none focus:border-white/40" />
+                <button class="tap absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary" @click="showPass = !showPass" v-html="showPass ? eyeOff : eye"></button>
+              </div>
+
+              <p v-if="error" class="text-expense text-sm mb-3">{{ error }}</p>
+
+              <button class="tap w-full bg-white text-black font-semibold rounded-md py-4 text-[15px] disabled:opacity-50 flex items-center justify-center gap-2 active:opacity-80"
+                      :disabled="loading || !isValid" @click="submit">
+                <span v-if="loading" class="spin w-4 h-4 border-2 border-black/30 border-t-black rounded-full inline-block"></span>
+                <span>{{ loading ? 'Memproses...' : 'Masuk' }}</span>
+              </button>
+            </div>
+
+            <p class="text-center text-xs text-text-secondary mt-5">Data Anda tersimpan aman di Google Sheets</p>
+          </div>
+        </div>
+      `,
+    };
+
+    /* ---- Settings View ---- */
+    const SettingsView = {
+      props: ['user'],
+      emits: ['back', 'logout', 'reset', 'toast'],
+      data() {
+        return {
+          backIcon: I.back,
+          userIcon: I.user,
+          walletIcon: I.wallet,
+          moonIcon: I.moon,
+          infoIcon: I.info,
+          refreshIcon: I.refresh,
+          logoutIcon: I.logout,
+          trashIcon: I.trash,
+          chevron: I.chevronRight,
+          theme: 'dark',
+          currency: 'IDR',
+          version: '1.0.0',
+          showReset: false,
+        };
+      },
+      computed: {
+        displayName() { return this.user && this.user.name ? this.user.name : 'Pengguna'; },
+        email() { return this.user && this.user.email ? this.user.email : '—'; },
+        initials() {
+          return this.displayName.split(' ').map(w => w.charAt(0)).slice(0, 2).join('').toUpperCase();
+        },
+      },
+      methods: {
+        changeTheme() {
+          if (this.theme === 'light') {
+            this.$emit('toast', 'Tema Terang segera hadir');
+          }
+        },
+        confirmReset() {
+          this.showReset = false;
+          this.$emit('reset');
+        },
+      },
+      template: `
+        <div class="min-h-screen fade-in">
+          <header class="flex items-center gap-3 pt-4 pb-3">
+            <button class="tap w-10 h-10 rounded-full border border-border-subtle flex items-center justify-center" @click="$emit('back')" v-html="backIcon"></button>
+            <h1 class="text-xl font-semibold">Pengaturan</h1>
+          </header>
+
+          <!-- ===== Akun ===== -->
+          <div class="text-xs font-medium text-text-secondary uppercase tracking-wider mb-2">Akun</div>
+          <div class="bg-surface rounded-xl border border-border-subtle p-4 mb-5 flex items-center gap-3">
+            <div class="w-12 h-12 rounded-full bg-black/40 border border-border-subtle flex items-center justify-center shrink-0">
+              <span class="text-sm font-semibold text-text-secondary">{{ initials }}</span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[15px] font-semibold text-text-primary truncate">{{ displayName }}</div>
+              <div v-if="email !== displayName" class="text-xs text-text-secondary truncate">{{ email }}</div>
+            </div>
+          </div>
+
+          <!-- ===== Aplikasi ===== -->
+          <div class="text-xs font-medium text-text-secondary uppercase tracking-wider mb-2">Aplikasi</div>
+          <div class="bg-surface rounded-xl border border-border-subtle divide-y divide-white/5 mb-5">
+            <div class="flex items-center justify-between px-4 py-3.5">
+              <div class="flex items-center gap-3">
+                <span class="text-text-secondary" v-html="walletIcon"></span>
+                <span class="text-[15px] text-text-primary">Mata Uang</span>
+              </div>
+              <select v-model="currency" class="appearance-none bg-black/40 border border-border-subtle rounded-md px-3 py-1.5 text-sm text-text-primary focus:outline-none">
+                <option value="IDR">IDR (Rp)</option>
+                <option value="USD">USD ($)</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between px-4 py-3.5">
+              <div class="flex items-center gap-3">
+                <span class="text-text-secondary" v-html="moonIcon"></span>
+                <span class="text-[15px] text-text-primary">Tema</span>
+              </div>
+              <select v-model="theme" @change="changeTheme" class="appearance-none bg-black/40 border border-border-subtle rounded-md px-3 py-1.5 text-sm text-text-primary focus:outline-none">
+                <option value="dark">Gelap</option>
+                <option value="light">Terang</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- ===== Data ===== -->
+          <div class="text-xs font-medium text-text-secondary uppercase tracking-wider mb-2">Data</div>
+          <div class="bg-surface rounded-xl border border-border-subtle mb-5">
+            <button class="tap w-full flex items-center justify-between px-4 py-3.5 active:opacity-70 transition" @click="showReset = true">
+              <div class="flex items-center gap-3">
+                <span class="text-expense" v-html="refreshIcon"></span>
+                <span class="text-[15px] text-text-primary">Reset Semua Transaksi</span>
+              </div>
+              <span class="text-text-secondary" v-html="chevron"></span>
+            </button>
+          </div>
+
+          <!-- ===== Tentang ===== -->
+          <div class="text-xs font-medium text-text-secondary uppercase tracking-wider mb-2">Tentang</div>
+          <div class="bg-surface rounded-xl border border-border-subtle divide-y divide-white/5 mb-6">
+            <div class="flex items-center justify-between px-4 py-3.5">
+              <div class="flex items-center gap-3">
+                <span class="text-text-secondary" v-html="infoIcon"></span>
+                <span class="text-[15px] text-text-primary">Versi Aplikasi</span>
+              </div>
+              <span class="text-sm text-text-secondary">v{{ version }}</span>
+            </div>
+            <div class="px-4 py-3.5">
+              <div class="flex items-center gap-3">
+                <span class="text-text-secondary" v-html="userIcon"></span>
+                <span class="text-[15px] text-text-primary">Montrack</span>
+              </div>
+              <p class="text-xs text-text-secondary mt-1.5 pl-[30px] leading-relaxed">Aplikasi pencatat keuangan pribadi. Data Anda tersimpan aman di Google Sheets.</p>
+            </div>
+          </div>
+
+          <!-- ===== Keluar ===== -->
+          <button class="tap w-full bg-surface border border-border-subtle rounded-xl py-4 flex items-center justify-center gap-2 text-expense text-[15px] font-semibold active:opacity-70 transition" @click="$emit('logout')">
+            <span v-html="logoutIcon"></span> Keluar
+          </button>
+
+          <!-- ===== Dialog Reset ===== -->
+          <div v-if="showReset" class="fixed inset-0 z-[55] flex items-center justify-center bg-black/70 px-6 fade-in" @click.self="showReset = false">
+            <div class="w-full max-w-sm bg-surface rounded-2xl p-5 border border-border-subtle">
+              <div class="w-12 h-12 rounded-full bg-expense/15 flex items-center justify-center text-expense mb-3" v-html="trashIcon"></div>
+              <h3 class="text-lg font-semibold text-text-primary">Reset semua transaksi?</h3>
+              <p class="text-sm text-text-secondary mt-1">Seluruh data transaksi akan dihapus permanen dari daftar.</p>
+              <div class="flex gap-2 mt-5">
+                <button class="tap flex-1 bg-black/30 text-text-primary rounded-md py-3 text-sm font-semibold" @click="showReset = false">Batal</button>
+                <button class="tap flex-1 bg-expense text-white rounded-md py-3 text-sm font-semibold" @click="confirmReset">Reset</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `,
+    };
+
+    /* =========================================================
+       ROOT APP
+       ========================================================= */
+    createApp({
+      components: { AppHeader, BalanceCard, ActionBar, TransactionItem, BottomNav, Toast, TransactionForm, ConfirmDialog, AnalyticsView, LoginPage, SettingsView },
+      data() {
+        return {
+          backIcon: I.back,
+          plusIcon: I.plus,
+          logoutIcon: I.logout,
+          isLoggedIn: false,
+          user: { name: '', email: '' },
+          route: { name: 'home' },
+          transactions: [],
+          summary: { totalIn: 0, totalOut: 0, balance: 0 },
+          loading: true,
+          filterCategory: 'all',
+          showBalance: true,
+          toast: { show: false, message: '', type: 'success' },
+          toastTimer: null,
+          confirmTx: null,
+          formOpen: false,
+          formMode: 'add',
+          form: { id: null, title: '', amount: '', category: '', date: '', note: '', type: 'out' },
+          saving: false,
+          formError: '',
+          categories: CATEGORIES,
+        };
+      },
+      computed: {
+        filtered() {
+          if (this.filterCategory === 'all') return this.transactions;
+          return this.transactions.filter(t => t.category === this.filterCategory);
+        },
+        recent() { return this.filtered.slice(0, 10); },
+        navActive() {
+          if (this.route.name === 'analytics') return 'analytics';
+          if (this.route.name === 'settings') return 'settings';
+          return 'home';
+        },
+      },
+      methods: {
+        formatIDR,
+        parseHash() {
+          const h = (location.hash || '#/').replace(/^#/, '');
+          const parts = h.split('/').filter(Boolean);
+          if (parts[0] === 'login') return { name: 'login' };
+          if (parts[0] === 'settings') return { name: 'settings' };
+          if (parts[0] === 'riwayat') return { name: 'riwayat' };
+          if (parts[0] === 'analytics') return { name: 'analytics' };
+          if (parts[0] === 'tambah') return { name: 'tambah' };
+          if (parts[0] === 'edit' && parts[1]) return { name: 'edit', id: parts[1] };
+          return { name: 'home' };
+        },
+        onHashChange() {
+          this.route = this.parseHash();
+          // Route guard: belum login → paksa ke /login
+          if (!this.isLoggedIn && this.route.name !== 'login') {
+            this.formOpen = false;
+            this.navigate('/login');
+            window.scrollTo(0, 0);
+            return;
+          }
+          // Sudah login & akses /login → paksa ke home
+          if (this.isLoggedIn && this.route.name === 'login') {
+            this.navigate('/');
+            window.scrollTo(0, 0);
+            return;
+          }
+          if (this.route.name === 'tambah') { this.openAdd(); }
+          else if (this.route.name === 'edit') {
+            const tx = this.transactions.find(t => t.id === this.route.id);
+            if (tx) this.openEdit(tx); else this.navigate('/');
+          } else { this.formOpen = false; }
+          window.scrollTo(0, 0);
+        },
+        navigate(path) { location.hash = path; },
+        async loadData() {
+          this.loading = true;
+          const [txRes, sumRes] = await Promise.all([
+            apiCall('getTransactions'),
+            apiCall('getSummary'),
+          ]);
+          if (txRes.success) this.transactions = txRes.data;
+          if (sumRes.success) this.summary = sumRes.data;
+          this.loading = false;
+        },
+        showToast(message, type = 'success') {
+          clearTimeout(this.toastTimer);
+          this.toast = { show: true, message, type };
+          this.toastTimer = setTimeout(() => { this.toast.show = false; }, 3000);
+        },
+        today() { return new Date().toISOString().slice(0, 10); },
+        openAdd() {
+          this.formMode = 'add';
+          this.form = { id: null, title: '', amount: '', category: '', date: this.today(), note: '', type: 'out' };
+          this.formError = '';
+          this.formOpen = true;
+        },
+        openEdit(tx) {
+          this.formMode = 'edit';
+          this.form = { id: tx.id, title: tx.title, amount: tx.amount, category: tx.category, date: tx.date, note: tx.note || '', type: tx.type };
+          this.formError = '';
+          this.formOpen = true;
+        },
+        closeForm() {
+          this.formOpen = false;
+          if (this.route.name !== 'home') this.navigate('/');
+        },
+        async saveForm() {
+          if (this.saving) return;
+          if (!(Number(this.form.amount) > 0)) { this.formError = 'Jumlah harus lebih dari nol.'; return; }
+          this.saving = true;
+          this.formError = '';
+          const payload = {
+            title: this.form.title,
+            amount: Number(this.form.amount),
+            category: this.form.category,
+            date: this.form.date,
+            note: this.form.note,
+            type: this.form.type,
+          };
+          let res;
+          if (this.formMode === 'add') {
+            res = await apiCall('createTransaction', payload);
+          } else {
+            res = await apiCall('updateTransaction', { id: this.form.id, data: payload });
+          }
+          this.saving = false;
+          if (res.success) {
+            this.showToast(this.formMode === 'add' ? 'Data Berhasil Disimpan' : 'Transaksi Diperbarui', 'success');
+            this.closeForm();
+            await this.loadData();
+          } else {
+            this.formError = res.message || 'Gagal Terhubung ke Server';
+            this.showToast(this.formError, 'error');
+          }
+        },
+        askDelete(tx) { this.confirmTx = tx; },
+        async confirmDelete() {
+          if (!this.confirmTx) return;
+          const res = await apiCall('deleteTransaction', { id: this.confirmTx.id });
+          this.confirmTx = null;
+          if (res.success) {
+            this.showToast('Transaksi Dihapus', 'success');
+            await this.loadData();
+          } else {
+            this.showToast(res.message || 'Gagal menghapus', 'error');
+          }
+        },
+        async resetData() {
+          const res = await apiCall('resetTransactions');
+          if (res.success) {
+            this.showToast('Semua Transaksi Dihapus', 'success');
+            await this.loadData();
+          } else {
+            this.showToast(res.message || 'Gagal reset data', 'error');
+          }
+        },
+        onNav(target) {
+          if (target === 'home') this.navigate('/');
+          else if (target === 'analytics') this.navigate('/analytics');
+          else if (target === 'settings') this.navigate('/settings');
+          else this.showToast('Fitur segera hadir', 'success');
+        },
+        doLogin(userData) {
+          this.isLoggedIn = true;
+          this.user = userData;
+          this.showToast('Berhasil Masuk', 'success');
+          this.navigate('/');
+          this.loadData();
+        },
+        doLogout() {
+          this.isLoggedIn = false;
+          this.user = { name: '', email: '' };
+          this.formOpen = false;
+          this.confirmTx = null;
+          this.showToast('Berhasil Keluar', 'success');
+          this.navigate('/login');
+        },
+      },
+      mounted() {
+        window.addEventListener('hashchange', this.onHashChange);
+        // Jika belum login, arahkan ke halaman Login
+        if (!this.isLoggedIn) {
+          this.navigate('/login');
+        }
+        this.onHashChange();
+        this.loadData();
+      },
+      beforeUnmount() {
+        window.removeEventListener('hashchange', this.onHashChange);
+      },
+      template: `
+        <div class="min-h-screen bg-bg text-text-primary font-sans selection:bg-white/20">
+          <Toast :toast="toast" />
+
+          <!-- ===================== LOGIN (belum login) ===================== -->
+          <LoginPage v-if="!isLoggedIn" @login="doLogin" />
+
+          <!-- ===================== APP (sudah login) ===================== -->
+          <template v-else>
+          <main class="max-w-md mx-auto px-5 pb-32">
+
+            <!-- ===================== DASHBOARD ===================== -->
+            <template v-if="route.name === 'home'">
+              <AppHeader :user="user" @notify="showToast('Tidak ada notifikasi baru', 'success')" @logout="doLogout" />
+
+              <BalanceCard :summary="summary" :show-balance="showBalance" @toggle="showBalance = !showBalance" />
+
+              <ActionBar @send="openAdd" @receive="openAdd" @topup="openAdd" />
+
+              <div class="flex items-center justify-between mt-7 mb-1">
+                <h2 class="text-xl font-medium text-text-primary">Recent Transaction</h2>
+                <button class="tap text-sm text-text-secondary hover:text-text-primary" @click="navigate('/riwayat')">View all</button>
+              </div>
+
+              <div v-if="loading" class="space-y-3 mt-2">
+                <div v-for="n in 5" :key="n" class="flex items-center gap-3 animate-pulse">
+                  <div class="w-11 h-11 rounded-full bg-surface"></div>
+                  <div class="flex-1 space-y-2">
+                    <div class="h-3 bg-surface rounded w-1/2"></div>
+                    <div class="h-2.5 bg-surface rounded w-1/3"></div>
+                  </div>
+                  <div class="h-3 bg-surface rounded w-16"></div>
+                </div>
+              </div>
+
+              <div v-else class="divide-y divide-white/5">
+                <TransactionItem v-for="tx in recent" :key="tx.id" :tx="tx"
+                                 @edit="openEdit" @delete="askDelete" />
+                <p v-if="recent.length === 0" class="text-center text-text-secondary text-sm py-8">Belum ada transaksi.</p>
+              </div>
+            </template>
+
+            <!-- ===================== RIWAYAT ===================== -->
+            <template v-else-if="route.name === 'riwayat'">
+              <header class="flex items-center gap-3 pt-4 pb-3">
+                <button class="tap w-10 h-10 rounded-full border border-border-subtle flex items-center justify-center" @click="navigate('/')" v-html="backIcon"></button>
+                <h1 class="text-xl font-semibold">Riwayat Transaksi</h1>
+              </header>
+
+              <div class="flex items-center gap-2 mb-3">
+                <select v-model="filterCategory"
+                        class="flex-1 bg-surface border border-border-subtle rounded-md px-3 py-2.5 text-sm text-text-primary focus:outline-none">
+                  <option value="all">Semua Kategori</option>
+                  <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+                </select>
+                <span class="text-xs text-text-secondary whitespace-nowrap">{{ filtered.length }} data</span>
+              </div>
+
+              <div v-if="loading" class="space-y-3 animate-pulse">
+                <div v-for="n in 6" :key="n" class="h-14 bg-surface rounded-md"></div>
+              </div>
+
+              <div v-else class="divide-y divide-white/5">
+                <TransactionItem v-for="tx in filtered" :key="tx.id" :tx="tx"
+                                 @edit="openEdit" @delete="askDelete" />
+                <p v-if="filtered.length === 0" class="text-center text-text-secondary text-sm py-8">Tidak ada transaksi pada kategori ini.</p>
+              </div>
+            </template>
+
+            <!-- ===================== ANALYTICS ===================== -->
+            <template v-else-if="route.name === 'analytics'">
+              <AnalyticsView :analytics="null" @back="navigate('/')" @more="showToast('Opsi segera hadir', 'success')" />
+            </template>
+
+            <!-- ===================== PENGATURAN ===================== -->
+            <template v-else-if="route.name === 'settings'">
+              <SettingsView :user="user"
+                            @back="navigate('/')"
+                            @logout="doLogout"
+                            @reset="resetData"
+                            @toast="showToast($event, 'success')" />
+            </template>
+          </main>
+
+          <!-- FAB (hidden saat form/analytics/pengaturan terbuka) -->
+          <button v-if="!formOpen && route.name !== 'analytics' && route.name !== 'settings'"
+                  class="tap fixed right-5 bottom-24 z-40 w-14 h-14 rounded-full bg-white text-black flex items-center justify-center shadow-2xl active:scale-95 transition"
+                  @click="openAdd" v-html="plusIcon"></button>
+
+          <!-- BOTTOM NAV -->
+          <BottomNav :active="navActive" @navigate="onNav" />
+
+          <!-- FULL-SCREEN FORM -->
+          <TransactionForm v-if="formOpen" :mode="formMode" :form="form" :saving="saving"
+                           :error="formError" :categories="categories"
+                           @save="saveForm" @close="closeForm" />
+
+          <!-- CONFIRM DELETE -->
+          <ConfirmDialog v-if="confirmTx" :tx="confirmTx"
+                         @confirm="confirmDelete" @cancel="confirmTx = null" />
+          </template>
+        </div>
+      `,
+    }).mount('#app');
+  </script>
+</body>
+</html>

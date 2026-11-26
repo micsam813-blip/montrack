@@ -1,0 +1,27 @@
+# Node
+node_modules/
+package-lock.json
+
+# Firebase
+firebase-debug.log
+.firebase/
+
+# Playwright
+test-results/
+playwright-report/
+
+# Editor
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Clasp (sensitive)
+.clasp.json
+backend/.clasp.json
+
+# Environment
+.env
+.env.local
