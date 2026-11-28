@@ -841,16 +841,6 @@
 
             <!-- Auth Card -->
             <div class="bg-surface rounded-xl p-5 border border-border-subtle">
-              <!-- Mode switch -->
-              <div class="flex bg-black/40 rounded-full p-1 mb-5">
-                <button class="tap flex-1 py-2 text-[13px] font-medium rounded-full transition"
-                        :class="mode === 'login' ? 'bg-white text-black' : 'text-text-secondary'"
-                        @click="mode = 'login'; error = ''; success = ''">Masuk</button>
-                <button class="tap flex-1 py-2 text-[13px] font-medium rounded-full transition"
-                        :class="mode === 'register' ? 'bg-white text-black' : 'text-text-secondary'"
-                        @click="mode = 'register'; error = ''; success = ''">Daftar</button>
-              </div>
-
               <p v-if="success" class="text-income text-sm mb-3">{{ success }}</p>
 
               <template v-if="isRegister">
