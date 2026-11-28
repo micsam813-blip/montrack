@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
   <title>Montrack</title>
+  <script>
+    // Terapkan tema tersimpan sebelum render (cegah kedip putih)
+    try {
+      if (localStorage.getItem('montrack-theme') === 'light') {
+        document.documentElement.classList.add('light');
+        var mc = document.querySelector('meta[name="theme-color"]');
+        if (mc) mc.setAttribute('content', '#F2F2F7');
+      }
+    } catch (e) {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -51,6 +61,27 @@
         linear-gradient(135deg, #A5B4FC, #C084FC, #F472B6, #FB923C, #4ADE80);
     }
     .inner-glow { box-shadow: inset 0 1px 1px rgba(255,255,255,0.15); }
+
+    /* ===== TEMA TERANG (diaktifkan dari halaman Pengaturan) ===== */
+    /* Tombol/primer: gelap -> putih, terang -> hitam */
+    .btn-primary { background-color: #FFFFFF; color: #000000; }
+
+    html.light { color-scheme: light; }
+    html.light, html.light body { background-color: #F2F2F7; }
+    html.light .bg-bg { background-color: #F2F2F7; }
+    html.light .bg-surface { background-color: #FFFFFF; }
+    html.light .text-text-primary { color: #111111; }
+    html.light .text-text-secondary { color: #6B7280; }
+    html.light .text-text-secondary\/70 { color: #6B7280; }
+    html.light .border-border-subtle { border-color: rgba(0,0,0,0.12); }
+    html.light .divide-white\/5 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(0,0,0,0.08); }
+    html.light .btn-primary { background-color: #111111; color: #FFFFFF; }
+    html.light .bg-white { background-color: #111111; }
+    html.light .bg-white.text-black { color: #FFFFFF; }
+    html.light .bg-white\/25 { background-color: rgba(0,0,0,0.12); }
+    html.light .bg-black\/30 { background-color: rgba(0,0,0,0.05); }
+    html.light .bg-black\/40 { background-color: rgba(0,0,0,0.06); }
+    html.light .focus\:border-white\/40:focus { border-color: rgba(0,0,0,0.30); }
 
     @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
     .slide-up { animation: slideUp .28s cubic-bezier(.22,1,.36,1); }
@@ -1060,7 +1091,7 @@
           logoutIcon: I.logout,
           trashIcon: I.trash,
           chevron: I.chevronRight,
-          theme: 'dark',
+          theme: document.documentElement.classList.contains('light') ? 'light' : 'dark',
           currency: 'IDR',
           version: '1.0.0',
           showReset: false,
@@ -1075,9 +1106,14 @@
       },
       methods: {
         changeTheme() {
-          if (this.theme === 'light') {
-            this.$emit('toast', 'Tema Terang segera hadir');
-          }
+          const isLight = this.theme === 'light';
+          document.documentElement.classList.toggle('light', isLight);
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', isLight ? '#F2F2F7' : '#000000');
+          try {
+            localStorage.setItem('montrack-theme', isLight ? 'light' : 'dark');
+          } catch (e) {}
+          this.$emit('toast', isLight ? 'Tema Terang aktif' : 'Tema Gelap aktif');
         },
         confirmReset() {
           this.showReset = false;
