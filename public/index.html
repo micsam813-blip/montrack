@@ -615,7 +615,11 @@
         };
       },
       computed: {
-        data() { return MOCK_ANALYTICS[this.type][this.period]; },
+        data() {
+          // Pakai data asli dari backend; fallback ke mock jika belum tersedia
+          const a = this.analytics && this.analytics[this.type] && this.analytics[this.type][this.period];
+          return a || MOCK_ANALYTICS[this.type][this.period];
+        },
         maxBar() { return Math.max(...this.data.bars.map(b => b.value), 1); },
         totalLabel() { return formatIDR(this.data.total); },
       },
@@ -917,6 +921,7 @@
           route: { name: 'home' },
           transactions: [],
           summary: { totalIn: 0, totalOut: 0, balance: 0 },
+          analytics: null,
           loading: true,
           filterCategory: 'all',
           showBalance: true,
@@ -981,12 +986,14 @@
         navigate(path) { location.hash = path; },
         async loadData() {
           this.loading = true;
-          const [txRes, sumRes] = await Promise.all([
+          const [txRes, sumRes, anaRes] = await Promise.all([
             apiCall('getTransactions'),
             apiCall('getSummary'),
+            apiCall('getAnalytics'),
           ]);
           if (txRes.success) this.transactions = txRes.data;
           if (sumRes.success) this.summary = sumRes.data;
+          if (anaRes.success) this.analytics = anaRes.data;
           this.loading = false;
         },
         showToast(message, type = 'success') {
@@ -1166,7 +1173,7 @@
 
             <!-- ===================== ANALYTICS ===================== -->
             <template v-else-if="route.name === 'analytics'">
-              <AnalyticsView :analytics="null" @back="navigate('/')" @more="showToast('Opsi segera hadir', 'success')" />
+              <AnalyticsView :analytics="analytics" @back="navigate('/')" @more="showToast('Opsi segera hadir', 'success')" />
             </template>
 
             <!-- ===================== PENGATURAN ===================== -->

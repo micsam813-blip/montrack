@@ -113,6 +113,8 @@ function mtDispatch_(action, apiKey, payload) {
       return mtResetTransactions();
     case 'login':
       return mtLogin(payload);
+    case 'getAnalytics':
+      return mtGetAnalytics(payload);
     case 'getCategories':
       return mtGetCategories();
     case 'addCategory':
@@ -385,6 +387,123 @@ function mtGetSummary() {
     success: true,
     data: { totalIn: totalIn, totalOut: totalOut, balance: totalIn - totalOut },
   };
+}
+
+/* ---------------------------- ACTION: ANALYTICS ---------------------------- */
+
+/**
+ * Hitung analitik untuk semua kombinasi type × period sekaligus.
+ * Struktur identik dengan MOCK_ANALYTICS di FE agar bisa langsung dipakai.
+ *
+ * Data: { out: {week, month, year}, in: {week, month, year} }
+ * Tiap periode: { total, bars: [{label, value}], categories: [{name, amount}] }
+ */
+function mtGetAnalytics() {
+  const list = mtReadAll_();
+  const now = new Date();
+
+  const result = { out: {}, in: {} };
+  const types = ['out', 'in'];
+  const periods = ['week', 'month', 'year'];
+
+  for (let t = 0; t < types.length; t++) {
+    const type = types[t];
+    for (let p = 0; p < periods.length; p++) {
+      const period = periods[p];
+      result[type][period] = mtComputePeriod_(list, type, period, now);
+    }
+  }
+
+  return { success: true, data: result };
+}
+
+/** Hitung total, bars, dan kategori untuk 1 kombinasi type+period. */
+function mtComputePeriod_(list, type, period, now) {
+  const range = mtDateRange_(period, now); // { start: 'YYYY-MM-DD', end: 'YYYY-MM-DD' }
+  const slotLabels = mtSlotLabels_(period, now);
+  const slotValues = slotLabels.map(function () { return 0; });
+  const catMap = {};
+  let total = 0;
+
+  for (let i = 0; i < list.length; i++) {
+    const tx = list[i];
+    if (tx.type !== type) continue;
+    if (tx.date < range.start || tx.date > range.end) continue;
+
+    total += tx.amount;
+
+    // Masukkan ke slot (bar chart)
+    const slotIdx = mtSlotIndex_(period, tx.date, now);
+    if (slotIdx >= 0 && slotIdx < slotValues.length) slotValues[slotIdx] += tx.amount;
+
+    // Akumulasi per kategori
+    const cat = tx.category || 'Lainnya';
+    catMap[cat] = (catMap[cat] || 0) + tx.amount;
+  }
+
+  const bars = slotLabels.map(function (label, idx) {
+    return { label: label, value: slotValues[idx] };
+  });
+
+  const categories = Object.keys(catMap)
+    .map(function (name) { return { name: name, amount: catMap[name] }; })
+    .sort(function (a, b) { return b.amount - a.amount; })
+    .slice(0, 6);
+
+  return { total: total, bars: bars, categories: categories };
+}
+
+/** Rentang tanggal: week = minggu berjalan (Sen–Min), month = bulan berjalan, year = tahun berjalan. */
+function mtDateRange_(period, now) {
+  if (period === 'week') {
+    const day = now.getDay(); // 0=Min, 1=Sen, ...
+    const offsetToMonday = (day === 0 ? 6 : day - 1);
+    const mon = new Date(now);
+    mon.setDate(now.getDate() - offsetToMonday);
+    const sun = new Date(mon);
+    sun.setDate(mon.getDate() + 6);
+    return { start: mtDateStr_(mon), end: mtDateStr_(sun) };
+  }
+  if (period === 'month') {
+    const first = new Date(now.getFullYear(), now.getMonth(), 1);
+    const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    return { start: mtDateStr_(first), end: mtDateStr_(last) };
+  }
+  // year
+  const yStart = new Date(now.getFullYear(), 0, 1);
+  const yEnd = new Date(now.getFullYear(), 11, 31);
+  return { start: mtDateStr_(yStart), end: mtDateStr_(yEnd) };
+}
+
+/** Label bar: week=Sen..Min, month=W1..W4, year=Jan..Des. */
+function mtSlotLabels_(period, now) {
+  if (period === 'week') return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  if (period === 'month') return ['W1', 'W2', 'W3', 'W4'];
+  return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+}
+
+/** Posisi bar untuk 1 transaksi; -1 jika di luar slot. */
+function mtSlotIndex_(period, dateStr, now) {
+  const parts = dateStr.split('-');
+  const y = Number(parts[0]);
+  const m = Number(parts[1]); // 1-12
+  const d = Number(parts[2]);
+
+  if (period === 'week') {
+    const dt = new Date(y, m - 1, d);
+    const day = dt.getDay();
+    return day === 0 ? 6 : day - 1; // Sen=0 .. Min=6
+  }
+  if (period === 'month') {
+    if (y !== now.getFullYear() || m !== now.getMonth() + 1) return -1;
+    if (d <= 7) return 0;
+    if (d <= 14) return 1;
+    if (d <= 21) return 2;
+    return 3;
+  }
+  // year
+  if (y !== now.getFullYear()) return -1;
+  return m - 1;
 }
 
 /* ---------------------------- ACTIONS: WRITE ---------------------------- */
