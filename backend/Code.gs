@@ -146,6 +146,8 @@ function mtDispatch_(action, apiKey, payload) {
       return mtGetUsers();
     case 'createUser':
       return mtCreateUser(payload);
+    case 'register':
+      return mtRegister(payload);
     case 'deleteUser':
       return mtDeleteUser(payload);
     default:
@@ -887,6 +889,41 @@ function mtCreateUser(p) {
       data: { id: id, name: name, email: email, createdAt: createdAt },
     };
   });
+}
+
+/**
+ * ACTION: register — daftar akun baru (validasi email unik + format).
+ * Append-only: memanggil mtCreateUser bila valid.
+ */
+function mtRegister(p) {
+  if (!p) return { success: false, message: 'Payload kosong' };
+
+  const name = String(p.name || '').trim();
+  const email = String(p.email || '').trim();
+  const password = String(p.password || '');
+
+  if (!name) return { success: false, message: 'Nama wajib diisi.' };
+  if (!email) return { success: false, message: 'Email wajib diisi.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { success: false, message: 'Format email tidak valid.' };
+  }
+  if (password.length < 4) {
+    return { success: false, message: 'Kata sandi minimal 4 karakter.' };
+  }
+
+  // Cek email sudah terdaftar?
+  const sheet = mtUsersSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    const values = sheet.getRange(2, 1, lastRow - 1, 3).getValues();
+    for (let i = 0; i < values.length; i++) {
+      if (String(values[i][2]).trim().toLowerCase() === email.toLowerCase()) {
+        return { success: false, message: 'Email sudah terdaftar. Silakan masuk.' };
+      }
+    }
+  }
+
+  return mtCreateUser({ name: name, email: email, password: password });
 }
 
 function mtDeleteUser(p) {

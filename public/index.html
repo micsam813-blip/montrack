@@ -309,6 +309,7 @@
        ICONS (thin-stroke line icons, design.md)
        ========================================================= */
     const I = {
+      logo: '<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 48 48" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 35V15l8 12 8-12v20"/><path d="M30 32l5-6 4 4 6-8"/><path d="M39 22h6v6"/></svg>',
       bell: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
       arrowUpRight: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>',
       arrowDownLeft: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></svg>',
@@ -682,24 +683,91 @@
       emits: ['login'],
       data() {
         return {
+          mode: 'login', // 'login' | 'register'
+          name: '',
           email: '',
           password: '',
+          confirm: '',
           error: '',
+          success: '',
           loading: false,
           showPass: false,
+          logo: I.logo,
           lockIcon: I.lock,
           eye: I.eye,
           eyeOff: I.eyeOff,
         };
       },
       computed: {
-        isValid() { return !!this.email.trim() && !!this.password; },
+        isRegister() { return this.mode === 'register'; },
+        isValid() {
+          if (this.isRegister) {
+            return !!this.name.trim() && !!this.email.trim() && this.password.length >= 4 && !!this.confirm;
+          }
+          return !!this.email.trim() && !!this.password;
+        },
+        subTitle() {
+          return this.isRegister
+            ? 'Buat akun untuk mulai mencatat keuangan'
+            : 'Masuk untuk mulai mencatat keuangan';
+        },
       },
       methods: {
+        switchMode() {
+          this.mode = this.isRegister ? 'login' : 'register';
+          this.error = '';
+          this.success = '';
+          this.confirm = '';
+        },
         async submit() {
           if (this.loading || !this.isValid) return;
           this.loading = true;
           this.error = '';
+          this.success = '';
+
+          // ---- MODE DAFTAR ----
+          if (this.isRegister) {
+            if (!this.name.trim()) { this.loading = false; this.error = 'Nama wajib diisi.'; return; }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.trim())) {
+              this.loading = false; this.error = 'Format email tidak valid.'; return;
+            }
+            if (this.password.length < 4) { this.loading = false; this.error = 'Kata sandi minimal 4 karakter.'; return; }
+            if (this.password !== this.confirm) { this.loading = false; this.error = 'Konfirmasi kata sandi tidak sama.'; return; }
+
+            if (USE_MOCK) {
+              await delay(600);
+              this.loading = false;
+              this.success = 'Pendaftaran berhasil! Silakan masuk.';
+              this.mode = 'login';
+              this.password = '';
+              this.confirm = '';
+              return;
+            }
+            try {
+              const res = await fetch(GAS_URL, {
+                method: 'POST',
+                redirect: 'follow',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'register', apiKey: API_KEY, payload: { name: this.name.trim(), email: this.email.trim(), password: this.password } }),
+              });
+              const json = await res.json();
+              this.loading = false;
+              if (json.success) {
+                this.success = 'Pendaftaran berhasil! Silakan masuk.';
+                this.mode = 'login';
+                this.password = '';
+                this.confirm = '';
+              } else {
+                this.error = json.message || 'Pendaftaran gagal.';
+              }
+            } catch (e) {
+              this.loading = false;
+              this.error = 'Gagal Terhubung ke Server';
+            }
+            return;
+          }
+
+          // ---- MODE MASUK ----
           // Simulasi autentikasi mock (format identik backend)
           await delay(600);
           if (USE_MOCK) {
@@ -733,37 +801,70 @@
         },
       },
       template: `
-        <div class="fixed inset-0 z-50 bg-bg flex items-center justify-center px-6 fade-in">
-          <div class="w-full max-w-md">
+        <div class="fixed inset-0 z-50 bg-bg flex items-center justify-center px-6 fade-in overflow-y-auto py-8">
+          <div class="w-full max-w-md my-auto">
             <!-- Logo / Brand -->
             <div class="flex flex-col items-center mb-8">
-              <div class="mesh-gradient inner-glow w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
-                <span class="text-2xl font-bold text-white">M</span>
-              </div>
+              <div class="mesh-gradient inner-glow w-16 h-16 rounded-2xl flex items-center justify-center mb-4 shadow-lg" v-html="logo"></div>
               <h1 class="text-2xl font-semibold text-text-primary">Montrack</h1>
-              <p class="text-sm text-text-secondary mt-1">Masuk untuk mulai mencatat keuangan</p>
+              <p class="text-sm text-text-secondary mt-1">{{ subTitle }}</p>
             </div>
 
-            <!-- Login Card -->
+            <!-- Auth Card -->
             <div class="bg-surface rounded-xl p-5 border border-border-subtle">
+              <!-- Mode switch -->
+              <div class="flex bg-black/40 rounded-full p-1 mb-5">
+                <button class="tap flex-1 py-2 text-[13px] font-medium rounded-full transition"
+                        :class="mode === 'login' ? 'bg-white text-black' : 'text-text-secondary'"
+                        @click="mode = 'login'; error = ''; success = ''">Masuk</button>
+                <button class="tap flex-1 py-2 text-[13px] font-medium rounded-full transition"
+                        :class="mode === 'register' ? 'bg-white text-black' : 'text-text-secondary'"
+                        @click="mode = 'register'; error = ''; success = ''">Daftar</button>
+              </div>
+
+              <p v-if="success" class="text-income text-sm mb-3">{{ success }}</p>
+
+              <template v-if="isRegister">
+                <label class="block text-xs text-text-secondary mb-1.5">Nama Lengkap</label>
+                <input v-model.trim="name" type="text" autocomplete="name" placeholder="cth. Julie Pratama"
+                       class="w-full bg-black/30 border border-border-subtle rounded-md px-4 py-3.5 text-text-primary text-[15px] mb-4 focus:outline-none focus:border-white/40" />
+              </template>
+
               <label class="block text-xs text-text-secondary mb-1.5">Email</label>
               <input v-model.trim="email" type="email" inputmode="email" autocomplete="email" placeholder="cth. julie@email.com"
                      class="w-full bg-black/30 border border-border-subtle rounded-md px-4 py-3.5 text-text-primary text-[15px] mb-4 focus:outline-none focus:border-white/40" />
 
               <label class="block text-xs text-text-secondary mb-1.5">Kata Sandi</label>
               <div class="relative mb-4">
-                <input v-model="password" :type="showPass ? 'text' : 'password'" autocomplete="current-password" placeholder="••••••••"
+                <input v-model="password" :type="showPass ? 'text' : 'password'" :autocomplete="isRegister ? 'new-password' : 'current-password'" :placeholder="isRegister ? 'Minimal 4 karakter' : '••••••••'"
                        class="w-full bg-black/30 border border-border-subtle rounded-md px-4 py-3.5 pr-12 text-text-primary text-[15px] focus:outline-none focus:border-white/40" />
                 <button class="tap absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary" @click="showPass = !showPass" v-html="showPass ? eyeOff : eye"></button>
               </div>
+
+              <template v-if="isRegister">
+                <label class="block text-xs text-text-secondary mb-1.5">Ulangi Kata Sandi</label>
+                <div class="relative mb-4">
+                  <input v-model="confirm" :type="showPass ? 'text' : 'password'" autocomplete="new-password" placeholder="Ketik ulang kata sandi"
+                         class="w-full bg-black/30 border border-border-subtle rounded-md px-4 py-3.5 pr-12 text-text-primary text-[15px] focus:outline-none focus:border-white/40" />
+                  <button class="tap absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary" @click="showPass = !showPass" v-html="showPass ? eyeOff : eye"></button>
+                </div>
+              </template>
 
               <p v-if="error" class="text-expense text-sm mb-3">{{ error }}</p>
 
               <button class="tap w-full bg-white text-black font-semibold rounded-md py-4 text-[15px] disabled:opacity-50 flex items-center justify-center gap-2 active:opacity-80"
                       :disabled="loading || !isValid" @click="submit">
                 <span v-if="loading" class="spin w-4 h-4 border-2 border-black/30 border-t-black rounded-full inline-block"></span>
-                <span>{{ loading ? 'Memproses...' : 'Masuk' }}</span>
+                <span>{{ loading ? 'Memproses...' : (isRegister ? 'Daftar' : 'Masuk') }}</span>
               </button>
+
+              <!-- Link ganti mode -->
+              <p class="text-center text-[13px] text-text-secondary mt-4">
+                {{ isRegister ? 'Sudah punya akun?' : 'Belum punya akun?' }}
+                <button class="tap text-text-primary font-medium underline underline-offset-2" @click="switchMode">
+                  {{ isRegister ? 'Masuk di sini' : 'Daftar di sini' }}
+                </button>
+              </p>
             </div>
 
             <p class="text-center text-xs text-text-secondary mt-5">Data Anda tersimpan aman di Google Sheets</p>
