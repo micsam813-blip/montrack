@@ -67,6 +67,35 @@
     @keyframes barGrow { from { height: 0; } }
     .bar-grow { animation: barGrow .6s cubic-bezier(.22,1,.36,1); }
 
+    /* Brand: teks gradien bergerak (shimmer) */
+    @keyframes brandShimmer {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .brand-gradient {
+      background: linear-gradient(90deg, #A5B4FC, #C084FC, #F472B6, #FB923C, #4ADE80, #A5B4FC);
+      background-size: 300% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+      animation: brandShimmer 7s ease-in-out infinite;
+    }
+
+    /* Brand: kotak logo melayang pelan + glow */
+    @keyframes brandFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    .brand-float { animation: brandFloat 3.2s ease-in-out infinite; }
+    .brand-glow {
+      box-shadow:
+        0 0 0 6px rgba(165, 180, 252, 0.10),
+        0 12px 32px rgba(192, 132, 252, 0.35),
+        0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
     .tap { -webkit-tap-highlight-color: transparent; }
   </style>
 </head>
@@ -309,7 +338,7 @@
        ICONS (thin-stroke line icons, design.md)
        ========================================================= */
     const I = {
-      logo: '<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 48 48" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 35V15l8 12 8-12v20"/><path d="M30 32l5-6 4 4 6-8"/><path d="M39 22h6v6"/></svg>',
+      logo: '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="mtGrad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#FDE68A"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient></defs><path d="M8 35V15l8 12 8-12v20" stroke="url(#mtGrad)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 33l5-6 4 4 6-9" stroke="url(#mtGrad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M39 22h6v6" stroke="url(#mtGrad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
       bell: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
       arrowUpRight: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>',
       arrowDownLeft: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></svg>',
@@ -805,8 +834,8 @@
           <div class="w-full max-w-md my-auto">
             <!-- Logo / Brand -->
             <div class="flex flex-col items-center mb-8">
-              <div class="mesh-gradient inner-glow w-16 h-16 rounded-2xl flex items-center justify-center mb-4 shadow-lg" v-html="logo"></div>
-              <h1 class="text-2xl font-semibold text-text-primary">Montrack</h1>
+              <div class="mesh-gradient inner-glow w-16 h-16 rounded-2xl flex items-center justify-center mb-4 brand-float brand-glow" v-html="logo"></div>
+              <h1 class="text-3xl font-bold brand-gradient tracking-tight">Montrack</h1>
               <p class="text-sm text-text-secondary mt-1">{{ subTitle }}</p>
             </div>
 
