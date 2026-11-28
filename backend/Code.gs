@@ -45,6 +45,19 @@ const MT = {
     ['theme', 'dark'],
     ['app_version', '1.0.0'],
   ],
+
+  BUDGET_SHEET: 'Budget',
+  BUDGET_HEADERS: ['Category', 'MonthlyBudget'],
+  DEFAULT_BUDGETS: [
+    ['Makan & Minum', 500000],
+    ['Transportasi', 300000],
+    ['Belanja', 1000000],
+    ['Langganan', 300000],
+    ['Gaji', 0],
+    ['Kesehatan', 200000],
+    ['Hiburan', 400000],
+    ['Lainnya', 500000],
+  ],
 };
 
 /* ---------------------------- ENTRY POINT ---------------------------- */
@@ -125,6 +138,10 @@ function mtDispatch_(action, apiKey, payload) {
       return mtGetSettings();
     case 'updateSetting':
       return mtUpdateSetting(payload);
+    case 'getBudgets':
+      return mtGetBudgets();
+    case 'updateBudget':
+      return mtUpdateBudget(payload);
     case 'getUsers':
       return mtGetUsers();
     case 'createUser':
@@ -292,6 +309,21 @@ function mtSettingsSheet_() {
   return sheet;
 }
 
+/** Sheet Budget — anggaran bulanan per kategori. */
+function mtBudgetsSheet_() {
+  const ss = mtSpreadsheet_();
+  const sheet = mtGetOrCreateSheet_(ss, MT.BUDGET_SHEET, MT.BUDGET_HEADERS);
+
+  // Seed default budget bila kosong
+  if (sheet.getLastRow() <= 1) {
+    MT.DEFAULT_BUDGETS.forEach((row) => {
+      sheet.appendRow(row);
+    });
+    SpreadsheetApp.flush();
+  }
+  return sheet;
+}
+
 /**
  * Inisialisasi SEMUA sheet sekaligus — jalankan manual dari editor GAS
  * untuk memastikan seluruh sheet terbentuk.
@@ -315,6 +347,10 @@ function mtInitAllSheets() {
   // Pastikan sheet Settings ada + seed
   mtSettingsSheet_();
   results.push({ sheet: MT.SETTINGS_SHEET, status: 'ok', seeded: MT.DEFAULT_SETTINGS.length });
+
+  // Pastikan sheet Budget ada + seed
+  mtBudgetsSheet_();
+  results.push({ sheet: MT.BUDGET_SHEET, status: 'ok', seeded: MT.DEFAULT_BUDGETS.length });
 
   SpreadsheetApp.flush();
   return { success: true, data: results, message: 'Semua sheet berhasil diinisialisasi' };
@@ -717,6 +753,95 @@ function mtUpdateSetting(p) {
     sheet.appendRow([key, value]);
     SpreadsheetApp.flush();
     return { success: true, data: { key: key, value: value } };
+  });
+}
+
+/* ---------------------------- ACTIONS: BUDGET ---------------------------- */
+
+/**
+ * Ambil budget per kategori + hitung pemakaian bulan berjalan.
+ * Resp: [{ category, budget, spent, remaining, percent }]
+ */
+function mtGetBudgets() {
+  const sheet = mtBudgetsSheet_();
+  const lastRow = sheet.getLastRow();
+
+  // Baca budget dari sheet
+  const budgets = {};
+  if (lastRow >= 2) {
+    const values = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
+    values.forEach((r) => {
+      if (r[0]) budgets[String(r[0])] = Number(r[1]) || 0;
+    });
+  }
+
+  // Hitung pengeluaran bulan berjalan dari sheet Transaksi
+  const now = new Date();
+  const monthPrefix =
+    now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2);
+  const all = mtReadAll_();
+  const spentMap = {};
+  all.forEach((tx) => {
+    if (tx.type !== 'out') return;
+    if (!tx.date || tx.date.indexOf(monthPrefix) !== 0) return;
+    const cat = tx.category || 'Lainnya';
+    spentMap[cat] = (spentMap[cat] || 0) + tx.amount;
+  });
+
+  // Gabung: semua kategori (budget + spent)
+  const cats = Object.keys(budgets);
+  Object.keys(spentMap).forEach((c) => {
+    if (cats.indexOf(c) === -1) cats.push(c);
+  });
+
+  const list = cats.map((cat) => {
+    const budget = budgets[cat] || 0;
+    const spent = spentMap[cat] || 0;
+    const remaining = budget - spent;
+    const percent = budget > 0 ? Math.round((spent / budget) * 100) : 0;
+    return {
+      category: cat,
+      budget: budget,
+      spent: spent,
+      remaining: remaining,
+      percent: percent,
+    };
+  });
+
+  return { success: true, data: list };
+}
+
+/** Update nominal budget kategori tertentu. */
+function mtUpdateBudget(p) {
+  if (!p || !p.category) return { success: false, message: 'Kategori wajib diisi.' };
+  const budget = Number(p.budget);
+  if (isNaN(budget) || budget < 0) {
+    return { success: false, message: 'Nominal budget tidak valid.' };
+  }
+
+  return mtWithLock_(() => {
+    const sheet = mtBudgetsSheet_();
+    const lastRow = sheet.getLastRow();
+    const cat = String(p.category);
+
+    if (lastRow >= 2) {
+      const values = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (let i = 0; i < values.length; i++) {
+        if (String(values[i][0]) === cat) {
+          sheet.getRange(i + 2, 2).setValue(budget);
+          SpreadsheetApp.flush();
+          return {
+            success: true,
+            data: { category: cat, budget: budget },
+          };
+        }
+      }
+    }
+
+    // Kategori belum ada -> tambah baru
+    sheet.appendRow([cat, budget]);
+    SpreadsheetApp.flush();
+    return { success: true, data: { category: cat, budget: budget } };
   });
 }
 
